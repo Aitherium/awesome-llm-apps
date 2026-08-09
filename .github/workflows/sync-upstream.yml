@@ -1,0 +1,30 @@
+# Keep Aitherium/awesome-llm-apps in sync with upstream Shubhamsaboo/awesome-llm-apps.
+# The AitherOS marketplace catalog (config/app_catalog.yaml) and the AppStore
+# community-app intake both read THIS fork, so it must track upstream or the
+# collection rots. Hourly sync + manual dispatch.
+name: Sync from upstream
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Sync fork from upstream (ff-only)
+        run: |
+          git config user.name "aither-bot"
+          git config user.email "bot@aitherium.com"
+          git remote add upstream https://github.com/Shubhamsaboo/awesome-llm-apps.git || true
+          git fetch upstream main
+          git merge --ff-only upstream/main || { echo "fork diverged — manual reconcile needed"; exit 1; }
+          git push origin main
