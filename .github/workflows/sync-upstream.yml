@@ -20,11 +20,32 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Sync fork from upstream (ff-only)
+      - name: Sync fork from upstream
         run: |
+          set -euo pipefail
           git config user.name "aither-bot"
           git config user.email "bot@aitherium.com"
-          git remote add upstream https://github.com/Shubhamsaboo/awesome-llm-apps.git || true
+          git remote set-url upstream https://github.com/Shubhamsaboo/awesome-llm-apps.git 2>/dev/null \
+            || git remote add upstream https://github.com/Shubhamsaboo/awesome-llm-apps.git
           git fetch upstream main
-          git merge --ff-only upstream/main || { echo "fork diverged — manual reconcile needed"; exit 1; }
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream/main"
+            exit 0
+          fi
+          if git merge --ff-only upstream/main 2>/dev/null; then
+            git push origin main
+            exit 0
+          fi
+          base="$(git merge-base HEAD upstream/main)"
+          diverged="$(git diff --name-only "$base"..HEAD | grep -v '^\.github/workflows/sync-upstream\.yml$' || true)"
+          if [ -n "$diverged" ]; then
+            echo "fork diverged outside .github/workflows/sync-upstream.yml — manual reconcile needed:" >&2
+            printf '%s\n' "$diverged" >&2
+            exit 1
+          fi
+          git merge --no-edit upstream/main || {
+            git merge --abort 2>/dev/null || true
+            echo "upstream merge conflict — manual reconcile needed" >&2
+            exit 1
+          }
           git push origin main
